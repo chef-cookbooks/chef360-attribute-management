@@ -1,0 +1,7 @@
+---
+name: put
+title: Mapping :map with PUT
+maintainer: chef-cookbooks
+license: All Rights Reserved
+summary: Mapping :map with PUT
+version: 1.0.0

@@ -1,0 +1,7 @@
+---
+name: default
+title: Mapping :map with PATCH
+maintainer: chef-cookbooks
+license: All Rights Reserved
+summary: Mapping :map with PATCH
+version: 1.0.0

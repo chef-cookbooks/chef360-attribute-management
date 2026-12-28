@@ -101,6 +101,10 @@ Gemfile.lock
 Policyfile.rb
 Policyfile.lock.json
 
+# Agent / project tooling #
+###########################
+AGENTS.md
+
 # Documentation #
 #############
 CODE_OF_CONDUCT*

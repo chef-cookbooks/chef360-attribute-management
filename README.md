@@ -1,145 +1,101 @@
 # chef360-attribute-management
 
-TODO: Enter the cookbook description here.
+Pushes Chef Infra node attributes and Ohai data into a namespace on the [Chef 360](https://docs.chef.io/) Node Management API. One custom resource, `chef360_nm_attribute_mapping`, does the work: it reads the values you list, compares them with what Chef 360 already holds for that namespace, and writes only when something differs.
 
-# chef360-attribute-management
+Version 2.0.0 is a breaking release. Read [documentation/migration.md](documentation/migration.md) before upgrading from 1.x.
 
-# Chef Cookbook: Mapping Custom Resource
-`Overview`
+## Requirements
 
-This Chef cookbook provides a custom resource named mapping that facilitates the mapping of Chef attributes to a specified namespace and sends these attributes to a designated server endpoint using either the PATCH or PUT HTTP methods. The resource can be configured to push data based on user requirements.
+- Chef Infra Client `>= 17.0` (`chef_version '>= 17.0'` in `metadata.rb`).
+- A Chef 360 Node Management API endpoint, plus an api-key / api-secret pair for it.
+- The node-management-agent on the node, which writes the node GUID file that `chef360_nm_attribute_mapping` reads (default location below).
+- Supported platforms, from `metadata.rb`:
+  - AlmaLinux `>= 8.0`, Rocky Linux `>= 8.0`, Red Hat Enterprise Linux `>= 8.0`
+  - Ubuntu `>= 22.04`
+  - SUSE Linux Enterprise `>= 15.0`
+  - Windows `>= 10.0.20348`
+- macOS is not supported. No node-management-agent builds exist for it.
 
-# Features
+## Installation
 
-•	`Attribute Mapping`: Map specified Chef attributes to custom names and namespaces.
+Add the cookbook to your `Policyfile.rb`:
 
-•	`HTTP Method Flexibility`: Choose between PATCH and PUT methods for sending data to the server.
-
-•	`Namespace Protection`: Prevent the use of protected namespaces to avoid conflicts.
-
-•	`Dynamic Configuration`: Fetch and parse configuration details from a YAML file.
-
-•	`Token Management`: Obtain and manage access tokens for secure API communication.
-
-•	`Logging`: Log important information and errors for troubleshooting and audit purposes.
-
-# Configuration and Usage
-`Step 1: Define Attributes`
-Define the Chef attributes to be mapped and their corresponding custom names. This is done in the chef_attrs property of the mapping resource.
-
-`Step 2: Specify Namespace`
-Provide the namespace where the attributes will be stored. Ensure that the namespace is not protected to avoid conflicts. The namespace is input from user with any user defined name. Here you can define name under nm_namespace.
-
-`Step 3: Set API Details`
-Set the API URL, access key, and secret key for authentication. These values can be defined in the attribute file (attributes/default.rb) .
-
-`Step 4: Choose HTTP Method`
-Specify whether to use PATCH or PUT for sending data.
-
-``Patch`` : Use this operation to modify a node's namespaced attributes. This operation replaces the existing attribute value with the new one and adds any missing attributes.
-
-``Put:`` Use this operation to update a node's namespaced attributes. If any attributes exist for the given namespace, this operation completely replaces the old attributes with the new ones.
-
-# Example Configuration
-In your recipe (e.g., recipes/default.rb), configure the mapping resource as follows:
+```ruby
+cookbook 'chef360-attribute-management', '~> 2.0'
 ```
-chef_attrs = [
 
-    { chef_attr_name: 'platform', nm_attr_name: 'platform_name' },
-    { chef_attr_name: 'hostname', nm_attr_name: 'host_name' },
-    { chef_attr_name: "node['policy_name']", nm_attr_name: 'policy_name' },
-    { chef_attr_name: "node['policy_group']", nm_attr_name: 'policy_group' },
-    { chef_attr_name: 'memory/swap/total', nm_attr_name: 'memoryfree' },
+Lock and push the policy with your usual Policyfile workflow.
+
+## Quickstart
+
+Put the Chef 360 credentials in encrypted storage (Chef Vault, an encrypted data bag, or a secrets manager). Do not put them in attributes files in source control. Create the access key and secret key as described in [Getting an API access key and secret key](documentation/chef360_nm_attribute_mapping.md#getting-an-api-access-key-and-secret-key). Then use the resource in a recipe or a wrapper cookbook:
+
+```ruby
+creds = chef_vault_item('chef360', 'api_credentials')
+
+attrs_to_map = [
+  { chef_attr_name: 'platform', nm_attr_name: 'platform_name' },
+  { chef_attr_name: 'hostname', nm_attr_name: 'host_name' },
+  { chef_attr_name: "node['policy_group']", nm_attr_name: 'policy_group' },
 ]
-```
-```
-mapping 'progress' do
 
-  nm_namespace 'Progress_chef'
-
-  chef_attrs chef_attrs
-
-  api_url node['api_url']
-
-  access_key node['access_key']
-
-  secret_key node['secret_key']
-
-  http_method :put # or :patch, depending on your requirement
-
+chef360_nm_attribute_mapping 'example-namespace' do
+  nm_namespace 'example-namespace'
+  chef_attrs attrs_to_map
+  api_url 'https://chef360.example.com'
+  access_key creds['access_key']
+  secret_key creds['secret_key']
   action :map
-
 end
 ```
 
-# Details of Custom Resource Properties
-•  `nm_namespace`: (String) The namespace to which the Chef attributes will be mapped.   This is a required property and also serves as the name property of the resource. The user can define this as per their requirements.
+`nm_namespace` defaults to the resource name, so the `nm_namespace` line above is optional. Every property, action and default is listed in [documentation/chef360_nm_attribute_mapping.md](documentation/chef360_nm_attribute_mapping.md).
 
-•  `chef_attrs`: (Array) An array of attribute mappings, each specifying a Chef attribute and its corresponding custom name. Each chef_attr_name should exactly match the Ohai attribute path. Default is an empty array.
+## Documentation
 
-•	`chef_attr_name`: This should be the exact value of an Ohai attribute, for example, platform, hostname, or more complex paths like memory/swap/total.
+| Document | Contents |
+| --- | --- |
+| [documentation/chef360_nm_attribute_mapping.md](documentation/chef360_nm_attribute_mapping.md) | Resource reference: actions, properties, attribute name formats, value rules, idempotency, TLS, authentication, examples |
+| [documentation/migration.md](documentation/migration.md) | Upgrading from 1.x to 2.0.0: breaking changes with before and after examples |
+| [AGENTS.md](AGENTS.md) | Repository guide for coding agents and maintainers: layout, commands, rules |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
 
-•	`nm_attr_name`: This is a user-defined name and can be any name given by the user. The attribute value will be stored under this name in the node management system.
+## Testing
 
-•  `api_url`: (String) The URL of the API endpoint to which data will be sent. Defaults to the value in node['api_url'].
+Linting uses Cookstyle. CI runs `cookstyle --display-cop-names`:
 
-•  `access_key`: (String) The access key used for authentication. Defaults to the value in node['access_key'].
-
-•  `secret_key`: (String) The secret key used for authentication. Defaults to the value in node['secret_key'].
-
-•  `http_method`: (Symbol) The HTTP method to use for the request (:patch or :put). Default is :patch.
-
-# Example Attribute File Configuration
-Define the default values for the access key, secret key, and API URL in the attribute file (attributes/default.rb):
-```
-default['access_key'] = '<Insert_your_access_key_>'
-default['secret_key'] = '<Insert your secret key from your 360 server>'
-default['api_url'] = '<add your 360 server api with your port.'
+```shell
+cookstyle
 ```
 
+Unit tests are ChefSpec (RSpec). Run them through the Chef-embedded Ruby so local and CI use the same Ruby environment:
 
-# Expected Output
-Upon successful execution, the custom resource will:
-1.	Fetch and map the specified Chef attributes to custom names.
-2.	Log the mapped attributes.
-3.	Send the mapped attributes as JSON to the specified API endpoint using the chosen HTTP method (PATCH or PUT).
-4.	Log the response from the server and raise an error if the request fails.
-
-# When to Use PUT and When to Use PATCH
-•	`PUT`: Use the PUT method when you want to completely replace the existing resource on the server with the new data. PUT should be used when you have a complete representation of the resource.
-
-•	`PATCH`: Use the PATCH method for partial updates to the resource. PATCH is suitable when you only want to modify specific fields of the resource without affecting the entire resource.
-
-# Error Handling
-
-•	The resource will raise an error if the specified namespace is protected.
-
-•	It will also raise an error if any attribute value is nil during the fetching process.
-
-
-# Reference Files
-For your convenience, sample files have been provided to help you get started quickly. You can refer to the following sample files under the path:
-
+```shell
+chef exec rspec
 ```
-chef360-attribute-management/test/example
+
+Integration tests use Test Kitchen with InSpec. Three Kitchen files exist. Select one with `KITCHEN_YAML`:
+
+| File | Driver | Platforms |
+| --- | --- | --- |
+| `kitchen.yml` (default) | Vagrant | AlmaLinux 8/9/10, Rocky 10, Ubuntu 22.04/24.04/26.04, Windows 2022/2025 |
+| `kitchen.dokken.yml` | Dokken (Docker) | AlmaLinux 8/9/10, Rocky 10, Ubuntu 22.04/24.04/26.04, SLES 15/16 |
+| `kitchen.exec.yml` | exec, on Windows hosts | Windows 2022/2025 |
+
+Each file has three suites: `default` (`:map`), `put` (`http_method :put`) and `remove` (`:remove`). Instance names drop the dots from platform names, so Ubuntu 24.04 is `ubuntu-2404`:
+
+```shell
+KITCHEN_YAML=kitchen.dokken.yml kitchen test default-ubuntu-2404 --destroy=always
 ```
-These files include:
 
-`recipe/default.rb`: Example recipe using the custom resource.
+The tests use a mock Chef 360 API (`test/cookbooks/chef360_test/files/default/mock_server.rb`) and fake credentials. No real key is needed.
 
-`Policyfile`: A sample policy file to guide you in setting up your policy-based workflow.
+## Contributing
 
-`metadata.rb`: Example metadata file showing how to declare dependencies.
+Read [AGENTS.md](AGENTS.md) before changing code. It covers the commit format, the Cookstyle-only lint rule, and the rule that secrets never enter the repository.
 
-`Attributes` file: A sample attributes file demonstrating attribute setup.
+To report a security issue, follow [SECURITY.md](SECURITY.md). Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-These samples are intended to serve as a reference, allowing you to adapt and customize them according to your specific requirements.
+## License
 
-# Key Points to Remember:
-`Custom Namespace`s: Users can define their own `nm_namespace` in the `mapping` block.
-
-`Chef Attribute Names`: The `chef_attr_name` values should exactly match the Ohai attributes you wish to map. For example, if you're using `platform`, ensure that Ohai returns a value for `platform`.
-
-`NM Attribute Names`: The `nm_attr_name` is user-defined and can be any name of your choosing. The corresponding value will be stored under this name in your node management attributes.
-
-`PUT vs PATCH`: Use `PUT` when you want to completely overwrite the existing data at the endpoint. Use `PATCH` when you want to update only specific fields without affecting the others.
+See [LICENSE](LICENSE).

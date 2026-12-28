@@ -1,0 +1,25 @@
+---
+"on":
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    uses: ./.github/workflows/lint.yml
+
+  unit:
+    uses: ./.github/workflows/unit.yml
+    needs: lint
+
+  integration:
+    uses: ./.github/workflows/integration.yml
+    needs: unit
+    secrets: inherit

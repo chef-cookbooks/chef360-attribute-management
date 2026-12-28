@@ -12,3 +12,11 @@ bin/*
 Policyfile.lock.json
 
 .DS_Store
+
+# Test Kitchen / InSpec / Chef
+kitchen.local.yml
+inspec.lock
+Gemfile.lock
+Berksfile.lock
+.zero-knife.rb
+.idea/

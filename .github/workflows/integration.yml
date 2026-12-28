@@ -1,0 +1,81 @@
+---
+"on":
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CHEF_LICENSE: accept-no-persist
+
+jobs:
+  dokken:
+    runs-on: ubuntu-latest
+    env:
+      KITCHEN_YAML: kitchen.dokken.yml
+    strategy:
+      fail-fast: false
+      matrix:
+        # Instance names: Kitchen strips dots (ubuntu-24.04 -> ubuntu-2404).
+        os:
+          - almalinux-8
+          - almalinux-9
+          - almalinux-10
+          - rockylinux-10
+          - sles-15
+          - sles-16
+          - ubuntu-2204
+          - ubuntu-2404
+          - ubuntu-2604
+        suite:
+          - default
+          - put
+          - remove
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Chef
+        uses: actionshub/chef-install@f3b35943a257c25f3ca69e3b773fa4e0e99b58d6 # 6.0.0
+        with:
+          license: ${{ secrets.CHEF_LICENSE_KEY }}
+          chefDownloadUrl: chefdownload-commercial.chef.io
+          project: chef-workstation-enterprise
+      - name: Test Kitchen
+        uses: actionshub/test-kitchen@6e6b61feb197118be2cbbb39795c6b089afe17b5 # 3.0.0
+        with:
+          suite: ${{ matrix.suite }}
+          os: ${{ matrix.os }}
+
+  exec-windows:
+    runs-on: ${{ matrix.os }}
+    env:
+      KITCHEN_YAML: kitchen.exec.yml
+    strategy:
+      fail-fast: false
+      matrix:
+        # Runner label == kitchen.exec.yml platform name.
+        os:
+          - windows-2022
+          - windows-2025
+        suite:
+          - default
+          - put
+          - remove
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Chef
+        uses: actionshub/chef-install@f3b35943a257c25f3ca69e3b773fa4e0e99b58d6 # 6.0.0
+        with:
+          license: ${{ secrets.CHEF_LICENSE_KEY }}
+          chefDownloadUrl: chefdownload-commercial.chef.io
+          project: chef-workstation-enterprise
+      - name: Kitchen test
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\hab\bin;$env:PATH"
+          kitchen test ${{ matrix.suite }}-${{ matrix.os }} --destroy=always

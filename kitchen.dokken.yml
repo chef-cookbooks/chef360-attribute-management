@@ -1,0 +1,80 @@
+---
+# Standalone: select with KITCHEN_YAML. Keep suites in sync with kitchen.yml.
+# See the platform coverage notes at the top of kitchen.yml.
+driver:
+  name: dokken
+  privileged: true
+  chef_image: chef/chef
+
+transport:
+  name: dokken
+
+provisioner:
+  name: dokken
+  chef_license: accept-no-persist
+  clean_dokken_sandbox: false
+
+verifier:
+  name: inspec
+
+platforms:
+  - name: almalinux-8
+    driver:
+      image: dokken/almalinux-8
+      pid_one_command: /usr/lib/systemd/systemd
+  - name: almalinux-9
+    driver:
+      image: dokken/almalinux-9
+      pid_one_command: /usr/lib/systemd/systemd
+  - name: almalinux-10
+    driver:
+      image: dokken/almalinux-10
+      pid_one_command: /usr/lib/systemd/systemd
+  - name: rockylinux-10
+    driver:
+      image: dokken/rockylinux-10
+      pid_one_command: /usr/lib/systemd/systemd
+  - name: sles-15
+    driver:
+      image: dokken/sles-15
+      pid_one_command: /usr/lib/systemd/systemd
+  - name: sles-16
+    driver:
+      image: dokken/sles-16
+      pid_one_command: /usr/lib/systemd/systemd
+  - name: ubuntu-22.04
+    driver:
+      image: dokken/ubuntu-22.04
+      pid_one_command: /bin/systemd
+      intermediate_instructions:
+        - RUN /usr/bin/apt-get update -y
+  - name: ubuntu-24.04
+    driver:
+      image: dokken/ubuntu-24.04
+      pid_one_command: /bin/systemd
+      intermediate_instructions:
+        - RUN /usr/bin/apt-get update -y
+  - name: ubuntu-26.04
+    driver:
+      image: dokken/ubuntu-26.04
+      pid_one_command: /usr/lib/systemd/systemd
+      intermediate_instructions:
+        - RUN /usr/bin/apt-get update -y
+
+# named_run_list is selected at suite level; the lists are defined in Policyfile.rb.
+suites:
+  - name: default
+    named_run_list: map
+    verifier:
+      inspec_tests:
+        - test/integration/default
+  - name: put
+    named_run_list: put
+    verifier:
+      inspec_tests:
+        - test/integration/put
+  - name: remove
+    named_run_list: remove
+    verifier:
+      inspec_tests:
+        - test/integration/remove
